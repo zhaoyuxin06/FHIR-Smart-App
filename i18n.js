@@ -15,6 +15,7 @@ Loading results…|正在加载结果…|Cargando resultados…|Chargement des r
 This sandbox patient has no matching observations.|该沙盒患者没有匹配的观察记录。|Este paciente de prueba no tiene observaciones coincidentes.|Ce patient de test n’a aucune observation correspondante.
 We could not load your recent results. Please reload the page to try again.|无法加载近期结果。请刷新页面重试。|No pudimos cargar sus resultados. Recargue la página.|Impossible de charger vos résultats. Rechargez la page.
 Height|身高|Estatura|Taille
+Medication|药物（名称不可用）|Medicamento (nombre no disponible)|Médicament (nom indisponible)
 Blood pressure|血压|Presión arterial|Tension artérielle
 Problems|健康问题|Problemas de salud|Problèmes de santé
 Allergies|过敏|Alergias|Allergies
