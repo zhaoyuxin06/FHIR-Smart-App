@@ -94,12 +94,41 @@ Starting sign-in…|正在登录…|Iniciando sesión…|Connexion…`;
         .replace(/^(gender|birth date|age) not recorded$/, t("Not recorded"));
     }).join(" · ");
   }
+  // Common condition names: English | 中文 | Español | Français
+  var terms = {};
+  `hypertension|高血压|Hipertensión|Hypertension
+essential hypertension|原发性高血压|Hipertensión esencial|Hypertension essentielle
+diabetes|糖尿病|Diabetes|Diabète
+diabetes mellitus type 2|2型糖尿病|Diabetes tipo 2|Diabète de type 2
+prediabetes|糖尿病前期|Prediabetes|Prédiabète
+hyperlipidemia|高脂血症（血脂过高）|Hiperlipidemia (grasas altas en la sangre)|Hyperlipidémie (excès de graisses dans le sang)
+body mass index 30+ - obesity|肥胖（体重指数30以上）|Obesidad (IMC de 30 o más)|Obésité (IMC de 30 ou plus)
+anemia|贫血|Anemia|Anémie
+asthma|哮喘|Asma|Asthme
+coronary heart disease|冠心病|Enfermedad coronaria|Maladie coronarienne
+stroke|中风|Accidente cerebrovascular|Accident vasculaire cérébral
+chronic sinusitis|慢性鼻窦炎|Sinusitis crónica|Sinusite chronique
+viral sinusitis|病毒性鼻窦炎|Sinusitis viral|Sinusite virale
+acute bronchitis|急性支气管炎|Bronquitis aguda|Bronchite aiguë
+acute viral pharyngitis|急性病毒性咽炎（嗓子发炎）|Faringitis viral aguda|Pharyngite virale aiguë
+osteoarthritis of knee|膝骨关节炎|Artrosis de rodilla|Arthrose du genou
+osteoporosis|骨质疏松症|Osteoporosis|Ostéoporose
+polyp of colon|结肠息肉|Pólipo de colon|Polype du côlon`.split("\n").forEach(function (r) {
+    var c = r.split("|"); terms[c[0]] = c[col];
+  });
+  // Shows the translation with the recorded English beside it. Unknown names stay as recorded.
+  function term(s) {
+    var found = terms[s.toLowerCase().replace(/ \((disorder|finding)\)$/, "")];
+    return found ? found + " (" + s + ")" : s;
+  }
+
   function translate(node) {
     if (node.nodeType === 3) {
       var parent = node.parentNode;
       if (!parent || /^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(parent.nodeName)) return;
       var s = node.nodeValue.replace(/\s+/g, " ").trim();
-      var out = parent.id === "identity" ? identity(s) : t(s);
+      var out = parent.id === "identity" ? identity(s)
+        : parent.parentNode && parent.parentNode.id === "problems" ? term(t(s)) : t(s);
       if (s && out !== s) node.nodeValue = out;
     } else Array.from(node.childNodes).forEach(translate);
   }
