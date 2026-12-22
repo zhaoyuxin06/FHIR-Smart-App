@@ -7,7 +7,14 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 42rem; line-height: 1.5; padding: 1.5rem 1rem; background: #f3f6f8; color: #17232b; }
+    section section, #recent-block { background: #fff; border: 1px solid #cfd9e0; border-radius: .5rem; padding: .8rem 1rem; }
+    #record > h2 { border-bottom: 2px solid #1d5c7a; margin-top: 1.5rem; }
+    #identity { font-size: 1.1rem; font-weight: 600; }
+    dl { margin: 0; } dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .5rem 0; border-top: 1px solid #e2e8ec; }
+    dt { font-weight: 600; } dd { margin: 0; }
+    a { color: #1d5c7a; } li { overflow-wrap: anywhere; }
+    button { background: #1d5c7a; color: #fff; border: 0; border-radius: .4rem; padding: .6rem 1rem; }
     section { margin-top: 1.5rem; }
     h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
     ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
@@ -30,10 +37,18 @@
       </ul>
     </section>
 
+    <p id="loading" role="status" hidden>Loading your record…</p>
+
     <section id="record" hidden>
       <p><a href="./caregaps.html">Check my preventive care</a></p>
       <h2>Patient</h2>
       <p id="identity"></p>
+
+      <div id="recent-block">
+        <h2>Recent results</h2>
+        <p id="recent-status" role="status">Loading results…</p>
+        <dl id="recent"></dl>
+      </div>
 
       <h2>Problems</h2>
       <ul id="problems"></ul>
@@ -65,11 +80,19 @@
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
 
+    // Show a loading message only when returning from sign-in or already signed in.
+    if (cameBackFromAuth || sessionStorage.getItem("SMART_KEY")) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("loading").hidden = false;
+    }
+
     FHIR.oauth2.ready()
       .then(loadSummary)
       .then(showSummary)
       .catch(function (error) {
-        if (cameBackFromAuth) showError(error);
+        document.getElementById("loading").hidden = true;
+        document.getElementById("signed-out").hidden = false;
+        if (cameBackFromAuth || sessionStorage.getItem("SMART_KEY")) showError(error);
       });
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
@@ -92,6 +115,7 @@
     // sections of an International Patient Summary, scoped to the signed-in patient.
     function loadSummary(client) {
       var id = client.patient.id;
+      loadRecent(client);
       return Promise.all([
         client.patient.read(),
         search(client, "Condition", id),
@@ -112,6 +136,72 @@
       });
     }
 
+    // Requests this patient's height, blood pressure, HDL and LDL Observations
+    // by LOINC code (all pages). The student sees four rows, or an error message.
+    function loadRecent(client) {
+      var status = document.getElementById("recent-status");
+      var codes = ["8302-2", "85354-9", "55284-4", "8480-6", "8462-4", "2085-9", "13457-7"]
+        .map(function (c) { return "http://loinc.org|" + c; }).join(",");
+      client.request("Observation?patient=" + encodeURIComponent(client.patient.id) + "&code=" + encodeURIComponent(codes),
+        { pageLimit: 0, flat: true })
+        .then(function (list) {
+          status.textContent = list.length ? "" : "This sandbox patient has no matching observations.";
+          if (list.length) showRecent(list);
+        })
+        .catch(function () {
+          status.textContent = "We could not load your recent results. Please reload the page to try again.";
+        });
+    }
+
+    // Reads code, component, valueQuantity and the date. Shows the newest
+    // value and unit for each row, or "Not recorded".
+    function showRecent(list) {
+      function when(o) { return o.effectiveDateTime || o.issued || ""; }
+      list = list.filter(function (o) { return ["entered-in-error", "cancelled"].indexOf(o.status) < 0; })
+        .sort(function (a, b) { return (Date.parse(when(b)) || 0) - (Date.parse(when(a)) || 0); });
+      function has(item, codes) {
+        return ((item.code || {}).coding || []).some(function (c) { return codes.indexOf(c.code) > -1; });
+      }
+      function newest(codes) { return list.filter(function (o) { return has(o, codes); })[0]; }
+      function number(item) {
+        var q = item && item.valueQuantity;
+        return q && q.value != null ? Math.round(q.value * 10) / 10 : null;
+      }
+      function unit(item) { return (item.valueQuantity || {}).unit || ""; }
+      function row(label, text, source) {
+        var box = document.createElement("div");
+        var dt = document.createElement("dt");
+        var dd = document.createElement("dd");
+        dt.textContent = label;
+        var date = source ? when(source).slice(0, 10) : "";
+        dd.textContent = text + (date ? " (" + date + ")" : "");
+        box.append(dt, dd);
+        document.getElementById("recent").append(box);
+      }
+      function simple(label, code) {
+        var o = newest([code]);
+        row(label, number(o) === null ? "Not recorded" : number(o) + " " + unit(o), o);
+      }
+      simple("Height", "8302-2");
+
+      // Blood pressure: use the newest panel, or separate readings from one time.
+      var panel = newest(["85354-9", "55284-4"]);
+      var top, bottom, source = panel;
+      if (panel) {
+        var parts = panel.component || [];
+        top = parts.filter(function (p) { return has(p, ["8480-6"]); })[0];
+        bottom = parts.filter(function (p) { return has(p, ["8462-4"]); })[0];
+      } else {
+        top = source = newest(["8480-6"]);
+        bottom = list.filter(function (o) { return top && has(o, ["8462-4"]) && when(o) === when(top); })[0];
+      }
+      var complete = number(top) !== null && number(bottom) !== null;
+      row("Blood pressure", complete ? number(top) + "/" + number(bottom) + " " + unit(top) : "Not recorded", source);
+
+      simple("HDL", "2085-9");
+      simple("LDL", "13457-7");
+    }
+
     function search(client, type, patientId) {
       return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
         .then(function (bundle) {
@@ -123,6 +213,7 @@
     function showSummary(data) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
+      document.getElementById("loading").hidden = true;
       var patient = data.patient;
       document.getElementById("identity").textContent = [
         formatName(patient),
