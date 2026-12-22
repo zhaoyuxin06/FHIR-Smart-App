@@ -39,7 +39,7 @@ Flu shot|流感疫苗|Vacuna contra la gripe|Vaccin contre la grippe
 Colorectal screening|结直肠癌筛查|Detección de cáncer colorrectal|Dépistage du cancer colorectal
 HbA1c|糖化血红蛋白|HbA1c|HbA1c
 Up to date|已按时完成|Al día|À jour
-Overdue|已逾期|Atrasado|En retard
+Overdue|已过期|Atrasado|En retard
 No record found|未找到记录|Sin registro|Aucun dossier
 Not applicable|不适用|No corresponde|Non applicable
 Could not check|无法检查|No se pudo comprobar|Vérification impossible
