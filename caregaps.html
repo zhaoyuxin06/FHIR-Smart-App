@@ -66,7 +66,11 @@ FHIR.oauth2.ready().then(async function (client) {
     li.className = status === "Up to date" ? "ok" : status === "Overdue" ? "due" : "";
     var title = document.createElement("strong");
     title.textContent = name + ": " + status;
-    li.append(title, document.createElement("br"), detail);
+    // The icon repeats the status in the text, so screen readers skip it.
+    var icon = document.createElement("span");
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = ({ "Up to date": "✅", "Overdue": "⚠️", "Not applicable": "➖", "Ask your care team": "💬" }[status] || "❓") + " ";
+    li.append(icon, title, document.createElement("br"), detail);
     document.getElementById("list").append(li);
   }
   function result(name, record, current, failed, rule) {
