@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My preventive care</title>
+<script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+<style>
+body{font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;line-height:1.45}
+li{list-style:none;border-left:.4rem solid #666;padding:.3rem .8rem;margin:.8rem 0}
+ul{padding:0}.ok{border-color:#176b3a}.due{border-color:#a14a00}
+</style>
+</head>
+<body>
+<h1>My preventive care</h1>
+<p id="who">Loading your record…</p>
+<ul id="list"></ul>
+<p>This checks four items using only records on this server. “No record found” does not mean it was never done. It is not medical advice; ask your care team.</p>
+<p><a href="./">Back to my summary</a></p>
+<script>
+FHIR.oauth2.ready().then(async function (client) {
+  var patient = await client.patient.read();
+  var id = encodeURIComponent(client.patient.id);
+  // Returns every page of results, or null if the request failed.
+  function get(query) {
+    return client.request(query, { pageLimit: 0, flat: true }).catch(function () { return null; });
+  }
+  var data = await Promise.all([
+    get("Immunization?patient=" + id),
+    get("Observation?patient=" + id + "&code=85354-9,55284-4,4548-4,57905-2,29771-3,77353-1,77354-9"),
+    get("Procedure?patient=" + id),
+    get("Condition?patient=" + id)
+  ]);
+  var shots = data[0], obs = data[1], procs = data[2], conditions = data[3];
+  var now = new Date();
+  var age = Math.floor((now - new Date(patient.birthDate)) / 31557600000);
+
+  function text(c) {
+    return c ? [c.text].concat((c.coding || []).map(function (x) { return x.display; })).join(" ") : "";
+  }
+  function has(c, codes) {
+    return !!c && (c.coding || []).some(function (x) { return codes.indexOf(x.code) > -1; });
+  }
+  function when(r) {
+    var p = r.performedPeriod || {};
+    return r.occurrenceDateTime || r.effectiveDateTime || r.performedDateTime || p.end || p.start || r.issued || "";
+  }
+  function latest(list, test) {
+    return (list || []).filter(function (r) {
+      return ["completed", "final", "amended", "corrected"].indexOf(r.status) > -1 && when(r) && test(r);
+    }).sort(function (a, b) { return new Date(when(b)) - new Date(when(a)); })[0];
+  }
+  function within(record, months) {
+    var limit = new Date();
+    limit.setMonth(limit.getMonth() - months);
+    return !!record && new Date(when(record)) >= limit;
+  }
+  function active(pattern) {
+    return (conditions || []).some(function (c) {
+      var state = text(c.clinicalStatus) + ((c.clinicalStatus || {}).coding || []).map(function (x) { return x.code; });
+      return !/resolved|inactive|remission/.test(state) && pattern.test(text(c.code));
+    });
+  }
+  function show(name, status, detail) {
+    var li = document.createElement("li");
+    li.className = status === "Up to date" ? "ok" : status === "Overdue" ? "due" : "";
+    var title = document.createElement("strong");
+    title.textContent = name + ": " + status;
+    li.append(title, document.createElement("br"), detail);
+    document.getElementById("list").append(li);
+  }
+  function result(name, record, current, failed, rule) {
+    var status = current ? "Up to date" : failed ? "Could not check" : record ? "Overdue" : "No record found";
+    var last = record ? " Last record: " + when(record).slice(0, 10) + "." : "";
+    show(name, status, rule + last);
+  }
+
+  document.getElementById("who").textContent = "Age " + age;
+  if (!(age >= 18) || patient.deceasedDateTime || patient.deceasedBoolean) {
+    document.getElementById("who").textContent = "These checks are only for living adults with a recorded birth date.";
+    return;
+  }
+
+  // Flu: one shot per season, counting from July 1.
+  var season = new Date(now.getFullYear() - (now.getMonth() < 6 ? 1 : 0), 6, 1);
+  var flu = latest(shots, function (r) { return /influenza|\bflu\b/i.test(text(r.vaccineCode)); });
+  result("Flu shot", flu, !!flu && new Date(when(flu)) >= season, !shots, "Once each flu season.");
+
+  // Blood pressure: yearly from 40, or with high blood pressure; otherwise every 3 years.
+  var bp = latest(obs, function (r) { return has(r.code, ["85354-9", "55284-4"]); });
+  var high = !!bp && (bp.component || []).some(function (c) {
+    var v = (c.valueQuantity || {}).value;
+    return (has(c.code, ["8480-6"]) && v >= 130) || (has(c.code, ["8462-4"]) && v >= 85);
+  });
+  var months = age >= 40 || high || active(/hypertension/i) ? 12 : 36;
+  result("Blood pressure", bp, within(bp, months), !obs || (!conditions && months === 36), "Every " + months / 12 + " year(s).");
+
+  // Colorectal screening: ages 45 to 75. Each test lasts a different time.
+  if (age < 45 || age > 85) show("Colorectal screening", "Not applicable", "Routine screening is for ages 45 to 75.");
+  else if (age > 75) show("Colorectal screening", "Ask your care team", "From 76 to 85 this is an individual decision.");
+  else if (active(/(malignant|cancer|carcinoma).*(colon|rectum)|(colon|rectal).*cancer|inflammatory bowel|crohn|ulcerative colitis/i))
+    show("Colorectal screening", "Ask your care team", "Your history needs an individual schedule.");
+  else {
+    var tests = [
+      [latest(procs, function (r) { return /colonoscopy/i.test(text(r.code)); }), 120],
+      [latest(procs, function (r) { return /sigmoidoscopy|ct colonography/i.test(text(r.code)); }), 60],
+      [latest(obs, function (r) { return has(r.code, ["77353-1", "77354-9"]); }), 36],
+      [latest(obs, function (r) { return has(r.code, ["57905-2", "29771-3"]); }), 12]
+    ];
+    var good = tests.find(function (t) { return within(t[0], t[1]); });
+    var any = good || tests.find(function (t) { return t[0]; });
+    result("Colorectal screening", any && any[0], !!good, !procs || !obs, "Ages 45 to 75; timing depends on the test.");
+  }
+
+  // HbA1c: only for people with diabetes.
+  var a1c = latest(obs, function (r) { return has(r.code, ["4548-4"]); });
+  if (!conditions) show("HbA1c", "Could not check", "Your conditions did not load.");
+  else if (!active(/diabetes mellitus|type (1|2|i|ii) diabetes/i)) show("HbA1c", "Not applicable", "No active diabetes found in your records.");
+  else result("HbA1c", a1c, within(a1c, 12), !obs, "At least yearly with diabetes.");
+}).catch(function () {
+  document.getElementById("who").textContent = "Could not load your record. Please sign in again from the summary page.";
+});
+</script>
+</body>
+</html>
