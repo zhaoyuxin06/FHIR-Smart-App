@@ -280,14 +280,27 @@
         || "Medication";
     }
 
-    function resultLine(resource) {
+     function resultLine(resource) {
       var name = codeText(resource.code) || "Result";
-      var quantity = resource.valueQuantity;
-      if (quantity && quantity.value != null) {
-        return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
+      function amount(q) {
+        return q && q.value != null ? Math.round(q.value * 10) / 10 : null;
       }
-      if (resource.valueString) return name + ": " + resource.valueString;
-      return name;
+      var value = "value not recorded";
+      var quantity = resource.valueQuantity;
+      if (amount(quantity) !== null) {
+        value = amount(quantity) + " " + (quantity.unit || "");
+      } else if (resource.valueString) {
+        value = resource.valueString;
+      } else if (resource.valueCodeableConcept) {
+        value = codeText(resource.valueCodeableConcept);
+      } else if (resource.component) {
+        value = resource.component.map(function (part) {
+          var n = amount(part.valueQuantity);
+          return codeText(part.code) + " " + (n === null ? "not recorded" : n + " " + (part.valueQuantity.unit || ""));
+        }).join(", ");
+      }
+      var date = (resource.effectiveDateTime || resource.issued || "").slice(0, 10);
+      return name + ": " + value + (date ? " (" + date + ")" : "");
     }
 
     function formatName(patient) {
