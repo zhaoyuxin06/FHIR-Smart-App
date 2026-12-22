@@ -96,7 +96,15 @@ Starting sign-in…|正在登录…|Iniciando sesión…|Connexion…`;
   }
   // Common condition names: English | 中文 | Español | Français
   var terms = {};
-  `hypertension|高血压|Hipertensión|Hypertension
+  `sinusitis|鼻窦炎|Sinusitis|Sinusite
+seizure disorder|癫痫发作性疾病|Trastorno convulsivo|Trouble épileptique
+history of single seizure|曾有一次癫痫发作|Antecedente de una sola convulsión|Antécédent d’une seule crise convulsive
+rupture of appendix|阑尾破裂（阑尾穿孔）|Rotura del apéndice|Rupture de l’appendice
+appendicitis|阑尾炎|Apendicitis|Appendicite
+epilepsy|癫痫|Epilepsia|Épilepsie
+alzheimer's disease|阿尔茨海默病（一种痴呆症）|Enfermedad de Alzheimer (un tipo de demencia)|Maladie d’Alzheimer (une forme de démence)
+history of appendectomy|曾做过阑尾切除手术|Antecedente de extirpación del apéndice|Antécédent d’ablation de l’appendice
+hypertension|高血压|Hipertensión|Hypertension
 essential hypertension|原发性高血压|Hipertensión esencial|Hypertension essentielle
 diabetes|糖尿病|Diabetes|Diabète
 diabetes mellitus type 2|2型糖尿病|Diabetes tipo 2|Diabète de type 2
@@ -118,7 +126,7 @@ polyp of colon|结肠息肉|Pólipo de colon|Polype du côlon`.split("\n").forEa
   });
   // Shows the translation with the recorded English beside it. Unknown names stay as recorded.
   function term(s) {
-    var found = terms[s.toLowerCase().replace(/ \((disorder|finding)\)$/, "")];
+    var found = terms[s.toLowerCase().replace(/ \((disorder|finding|situation)\)$/, "")];
     return found ? found + " (" + s + ")" : s;
   }
 
