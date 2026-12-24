@@ -1,31 +1,107 @@
-# SMART Patient App
+# My Health Summary: a patient-facing SMART on FHIR app
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it.
+## Launch instructions
 
-## Files
+**Start here:** https://zhaoyuxin06.github.io/FHIR-Smart-App/launch.html
 
-| File | Purpose |
+- Sandbox: SMART Health IT R4 launcher (`launch.smarthealthit.org`)
+- Launch mode: patient standalone. There is nothing to type in or configure.
+
+1. Open the link above. It sends you to the sandbox sign-in.
+2. Choose a sample patient and approve access.
+3. You should see **My summary**, with the patient’s name, recent results and record lists.
+4. Choose **Check my preventive care** to see four screening checks.
+5. Go back and choose **Create health link**. A QR code appears; scan it to open the summary.
+6. Use the menu at the top to switch between English, 中文, Español and Français.
+7. Choose **Sign out** before trying another patient.
+
+To search for a specific patient, start at https://zhaoyuxin06.github.io/FHIR-Smart-App/launch/launch.html instead (allow pop-ups).
+
+## Requirement 1: Working app and purpose
+
+The app is for patients who want to understand their health information, including people who find English medical terms difficult.
+
+Built from the HL7 starter, which provided sign-in, a patient summary and a SMART Health Link. I added:
+
+- A preventive care tracker
+- Recent results (height, blood pressure, HDL, LDL)
+- Four languages, with translations for some common condition names
+- Clearer handling of missing and failed data, and a phone-friendly layout
+
+## Requirement 2: FHIR data retrieval and use
+
+All requests are FHIR R4 reads for the signed-in patient (`client.patient.id`).
+
+| Resource | Used for |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Shows an International Patient Summary and can create a SMART Health Link. |
-| `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
-| `health.html` | Static hosting smoke check. |
-| `.nojekyll` | Serves the files as-is on GitHub Pages. |
-| `README.md` | Publishing instructions and how to sign in. |
+| Patient | Name, gender, birth date, age |
+| Condition | Problems list; diabetes, blood pressure and colon history checks |
+| AllergyIntolerance, MedicationRequest | Summary lists |
+| Immunization | Summary list; flu shot check |
+| Observation | Results; recent results by LOINC code; blood pressure, HbA1c and stool test checks |
+| Procedure | Colonoscopy and similar screening checks |
 
-## Publish and verify
+Each clinical resource refers to the patient, so requests use `?patient={id}`. The summary code is in `index.html` and the tracker in `caregaps.html`.
 
-1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
-2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save.
-3. After deployment, open `launch.html` and sign in as a patient. The app opens `index.html` and shows the summary sections. **Create health link** encrypts the summary, hosts it on the public [SHL demo API](https://api.vaxx.link), and shows a QR code you can scan right away.
+**Preventive care rules**
 
-| Page | Default GitHub Pages URL |
+| Check | Who | Counts as up to date |
+| --- | --- | --- |
+| Flu shot | Adults | Since July 1 of this flu season |
+| Blood pressure | Adults | Within 1 year (age 40+, high reading or hypertension), otherwise 3 years |
+| Colorectal screening | Ages 45–75 | Colonoscopy 10 years; sigmoidoscopy or CT 5 years; stool DNA 3 years; FIT 1 year |
+| HbA1c | Active diabetes | Within 1 year |
+
+These are simplified from USPSTF, CDC and diabetes care guidance.
+
+## Requirement 3: SMART workflow and settings
+
+Library: `fhirclient` 3.0.1.
+
+| Setting | Value |
 | --- | --- |
-| App, after sign-in | `https://<owner>.github.io/<repo>/` |
-| Health check | `https://<owner>.github.io/<repo>/health.html` |
-| Patient sign-in | `https://<owner>.github.io/<repo>/launch.html` |
+| Launch type | Patient standalone |
+| FHIR server (`iss`) | SMART sandbox R4 address built in `launch.html`; the library discovers the authorization endpoints from it |
+| Client ID | `my_web_app` (public client, no secret) |
+| Scopes | `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read patient/Procedure.read` |
+| Redirect URI | `index.html`, resolved to the full GitHub Pages address |
 
-These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+- `launch/patient` asks for a patient to be chosen. `openid fhirUser` requests the signed-in user’s identity, which the app does not currently use. Each `patient/….read` allows reading that record type for this patient. A server may grant fewer scopes.
+- `FHIR.oauth2.authorize()` redirects to the authorization server.
+- The sandbox returns to `index.html` with an authorization code.
+- `FHIR.oauth2.ready()` exchanges the code for an access token and returns a client that sends the token with each FHIR request.
 
-## Patient sign-in
+## Requirement 4: Accurate and understandable information
 
-`launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The scope includes `patient/Patient.read` plus the summary resources (AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation). The sandbox does not implement `Patient/$summary`, so `index.html` assembles the [International Patient Summary](https://hl7.org/fhir/uv/ips/) in the browser. **Create health link** encrypts that document and hosts it on the public [SHL demo API](https://api.vaxx.link), then builds a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) you can scan in the [viewer](https://viewer.tcpdev.org/). [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+- An empty list says no records were returned, not that the patient has none.
+- A failed request says the data could not be loaded, and sharing is blocked if part of the summary failed.
+- The tracker separates “No record found” from “Overdue”.
+- Statuses use words as well as icons.
+- Condition translations keep the recorded English term. Unlisted terms stay in English.
+
+## Requirement 5: Responsible development
+
+**Synthetic data:** the app uses only sample patients from the SMART sandbox.
+
+**Secrets:** there is no client secret or password in the repository. The access token is kept in the browser tab’s session storage and is cleared on sign-out.
+
+**Limitations**
+
+- Not medical advice and not a validated quality measure.
+- Screening checks match only certain codes and names, and ignore family history and care recorded elsewhere.
+- Summary lists show at most the first 20 records per type, without status, so past items may look current.
+- Translations are AI-generated and not reviewed by a medical translator. Medication, vaccine and many condition names stay in English.
+- The summary follows the International Patient Summary structure but has not been validated.
+- Anyone with the health link can read the summary. It has no passcode or expiry and uses public demo servers.
+
+## Requirement 6: “Kill the Clipboard”
+
+Patients can share a summary (conditions, allergies, medications, immunizations and results) as a SMART Health Link or QR code, instead of rewriting it on intake forms.
+
+The app builds the summary in the browser, encrypts it, and uploads the encrypted file to the `api.vaxx.link` demo server. The key is inside the link, after the `#`. The QR code opens `viewer.tcpdev.org`, which fetches and decrypts the summary.
+
+**Planned improvements:** passcode, expiry, choosing what to share, and reviewed translations.
+
+## Acknowledgments
+
+Built from the HL7 starter app, with help from AI tools.
