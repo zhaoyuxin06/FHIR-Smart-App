@@ -98,7 +98,14 @@ Starting sign-in…|正在登录…|Iniciando sesión…|Connexion…`;
   }
   // Common condition names: English | 中文 | Español | Français
   var terms = {};
-  `sinusitis|鼻窦炎|Sinusitis|Sinusite
+  `pathological fracture due to osteoporosis|骨质疏松导致的骨折|Fractura causada por osteoporosis|Fracture due à l’ostéoporose
+cardiac arrest|心脏骤停|Paro cardíaco|Arrêt cardiaque
+history of cardiac arrest|曾发生过心脏骤停|Antecedente de paro cardíaco|Antécédent d’arrêt cardiaque
+streptococcal sore throat|链球菌性咽喉炎|Faringitis por estreptococo|Angine à streptocoque
+fracture of forearm|前臂骨折|Fractura del antebrazo|Fracture de l’avant-bras
+fracture of ankle|踝关节骨折|Fractura de tobillo|Fracture de la cheville
+atrial fibrillation|心房颤动（一种心律不齐）|Fibrilación auricular (latido irregular)|Fibrillation auriculaire (rythme cardiaque irrégulier)
+sinusitis|鼻窦炎|Sinusitis|Sinusite
 seizure disorder|癫痫发作性疾病|Trastorno convulsivo|Trouble épileptique
 history of single seizure|曾有一次癫痫发作|Antecedente de una sola convulsión|Antécédent d’une seule crise convulsive
 rupture of appendix|阑尾破裂（阑尾穿孔）|Rotura del apéndice|Rupture de l’appendice
