@@ -1,6 +1,6 @@
 # CareBridge: Understanding your health
 
-I built this for people who find medical English hard to follow, so they can understand their own health record. It is a patient-facing SMART on FHIR app that uses only made-up (synthetic) patients.
+I built this to make health records easier to follow for people who find medical English hard. It translates the app and some common condition names; other medical terms stay in English.
 
 With it, a patient can read their record in English, 中文, Español or Français, see which preventive care may be due, and share a summary by QR code.
 
