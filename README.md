@@ -1,4 +1,4 @@
-# CareBridge: understand your health
+# CareBridge: Understanding your health
 
 I built this for people who find medical English hard to follow, so they can understand their own health record. It is a patient-facing SMART on FHIR app that uses only made-up (synthetic) patients.
 
