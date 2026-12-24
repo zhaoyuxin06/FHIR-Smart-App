@@ -1,107 +1,113 @@
-# My Health Summary: a patient-facing SMART on FHIR app
+# My Health Summary
+
+I built this for people who find medical English hard to follow, so they can understand their own health record. It is a patient-facing SMART on FHIR app that uses only made-up (synthetic) patients.
+
+With it, a patient can read their record in English, 中文, Español or Français, see which preventive care may be due, and share a summary by QR code.
+
+**Try it:** https://zhaoyuxin06.github.io/FHIR-Smart-App/launch.html  
+**Code:** https://github.com/zhaoyuxin06/FHIR-Smart-App
 
 ## Launch instructions
 
-**Start here:** https://zhaoyuxin06.github.io/FHIR-Smart-App/launch.html
+You don’t need to set anything up. The app runs a **patient standalone launch** against the SMART Health IT R4 sandbox (`launch.smarthealthit.org`).
 
-- Sandbox: SMART Health IT R4 launcher (`launch.smarthealthit.org`)
-- Launch mode: patient standalone. There is nothing to type in or configure.
+1. **Open the “Try it” link.** “Starting patient sign-in…” appears, then the sandbox takes over.
+2. **Pick a sample patient and approve.** You land on **My summary**.
+3. **Look around.** Your name, recent results and record lists should be there.
+4. **Open “Check my preventive care”.** Four checks appear, each with an icon and a written status.
+5. **Go back and select “Create health link”.** Scan the QR code to open the shared summary.
+6. **Change the language** using the menu at the top.
+7. **Sign out** before trying someone else.
 
-1. Open the link above. It sends you to the sandbox sign-in.
-2. Choose a sample patient and approve access.
-3. You should see **My summary**, with the patient’s name, recent results and record lists.
-4. Choose **Check my preventive care** to see four screening checks.
-5. Go back and choose **Create health link**. A QR code appears; scan it to open the summary.
-6. Use the menu at the top to switch between English, 中文, Español and Français.
-7. Choose **Sign out** before trying another patient.
+To search for a particular patient, start [here](https://zhaoyuxin06.github.io/FHIR-Smart-App/launch/launch.html) and allow pop-ups.
 
-To search for a specific patient, start at https://zhaoyuxin06.github.io/FHIR-Smart-App/launch/launch.html instead (allow pop-ups).
+## Requirement 1: Working app and clear purpose
 
-## Requirement 1: Working app and purpose
+I started with the HL7 starter app, which already had sign-in, a patient summary and a SMART Health Link. My additions:
 
-The app is for patients who want to understand their health information, including people who find English medical terms difficult.
-
-Built from the HL7 starter, which provided sign-in, a patient summary and a SMART Health Link. I added:
-
-- A preventive care tracker
-- Recent results (height, blood pressure, HDL, LDL)
-- Four languages, with translations for some common condition names
-- Clearer handling of missing and failed data, and a phone-friendly layout
+- **Preventive care tracker:** flu shot, blood pressure, colorectal screening and HbA1c.
+- **Recent results:** height, blood pressure, HDL and LDL with dates.
+- **Language support:** four languages, including translations of some condition names.
+- **Easier reading:** a phone-friendly layout and clear messages when data is missing.
 
 ## Requirement 2: FHIR data retrieval and use
 
-All requests are FHIR R4 reads for the signed-in patient (`client.patient.id`).
+Everything is read-only FHIR R4, limited to the signed-in patient. The patient’s ID links each record to them.
 
-| Resource | Used for |
-| --- | --- |
-| Patient | Name, gender, birth date, age |
-| Condition | Problems list; diabetes, blood pressure and colon history checks |
-| AllergyIntolerance, MedicationRequest | Summary lists |
-| Immunization | Summary list; flu shot check |
-| Observation | Results; recent results by LOINC code; blood pressure, HbA1c and stool test checks |
-| Procedure | Colonoscopy and similar screening checks |
+**The summary page (`index.html`)**
 
-Each clinical resource refers to the patient, so requests use `?patient={id}`. The summary code is in `index.html` and the tracker in `caregaps.html`.
+- `loadSummary` reads the Patient for name, gender, birth date and age.
+- `search` asks for `Condition`, `AllergyIntolerance`, `MedicationRequest`, `Immunization` and `Observation`, using `?patient={id}&_count=20`.
+- `loadRecent` asks for observations by LOINC code: height (8302-2), blood pressure (85354-9, 55284-4, 8480-6, 8462-4), HDL (2085-9) and LDL (13457-7). `showRecent` keeps the newest of each.
 
-**Preventive care rules**
+**The preventive care page (`caregaps.html`)**
 
-| Check | Who | Counts as up to date |
-| --- | --- | --- |
-| Flu shot | Adults | Since July 1 of this flu season |
-| Blood pressure | Adults | Within 1 year (age 40+, high reading or hypertension), otherwise 3 years |
-| Colorectal screening | Ages 45–75 | Colonoscopy 10 years; sigmoidoscopy or CT 5 years; stool DNA 3 years; FIT 1 year |
-| HbA1c | Active diabetes | Within 1 year |
+It fetches all pages of the patient’s `Immunization`, `Procedure` and `Condition` records, plus observations for blood pressure, HbA1c (4548-4) and stool tests (57905-2, 29771-3, 77353-1, 77354-9). Then it applies these rules:
 
-These are simplified from USPSTF, CDC and diabetes care guidance.
+- **Flu shot (adults):** current if given since July 1 of this flu season.
+- **Blood pressure (adults):** checked within 1 year if 40 or older, or with a high reading or hypertension. Otherwise within 3 years.
+- **Colorectal screening (45–75):** colonoscopy lasts 10 years, sigmoidoscopy or CT 5, stool DNA 3, FIT 1.
+- **HbA1c (active diabetes):** checked within the past year.
+
+The rules are simplified from USPSTF, CDC and diabetes care guidance.
 
 ## Requirement 3: SMART workflow and settings
 
-Library: `fhirclient` 3.0.1.
+I use the `fhirclient` library (version 3.0.1).
 
-| Setting | Value |
-| --- | --- |
-| Launch type | Patient standalone |
-| FHIR server (`iss`) | SMART sandbox R4 address built in `launch.html`; the library discovers the authorization endpoints from it |
-| Client ID | `my_web_app` (public client, no secret) |
-| Scopes | `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read patient/Procedure.read` |
-| Redirect URI | `index.html`, resolved to the full GitHub Pages address |
+**How sign-in works**
 
-- `launch/patient` asks for a patient to be chosen. `openid fhirUser` requests the signed-in user’s identity, which the app does not currently use. Each `patient/….read` allows reading that record type for this patient. A server may grant fewer scopes.
-- `FHIR.oauth2.authorize()` redirects to the authorization server.
-- The sandbox returns to `index.html` with an authorization code.
-- `FHIR.oauth2.ready()` exchanges the code for an access token and returns a client that sends the token with each FHIR request.
+1. `launch.html` calls `FHIR.oauth2.authorize()`.
+2. The library finds the sign-in addresses at `{iss}/.well-known/smart-configuration`.
+3. The browser goes to the sandbox, where the patient is chosen and access approved.
+4. The sandbox returns to `index.html` with a one-time authorization code.
+5. `FHIR.oauth2.ready()` exchanges the code for an access token.
+6. The app sends that token with each FHIR request.
+
+The library also saves a `state` value to match the reply to the request, and uses PKCE when the server supports it, so a stolen code cannot be used by itself.
+
+**My settings**
+
+- **Launch type:** patient standalone, started from my app.
+- **FHIR server (`iss`):** the sandbox’s R4 address, built in `launch.html`.
+- **Client ID:** `my_web_app`. It names the app and is not a secret. There is no client secret.
+- **Redirect URI:** `index.html`, turned into the full GitHub Pages address. A registered server requires an exact match.
+- **Scopes:**
+  - `launch/patient`: choose a patient at sign-in.
+  - `openid fhirUser`: identify the user (not currently used by the app).
+  - `patient/Patient.read`, `patient/AllergyIntolerance.read`, `patient/Condition.read`, `patient/MedicationRequest.read`, `patient/Immunization.read`, `patient/Observation.read`, `patient/Procedure.read`: read only those record types for that patient.
+
+A server may grant fewer scopes than requested.
 
 ## Requirement 4: Accurate and understandable information
 
-- An empty list says no records were returned, not that the patient has none.
-- A failed request says the data could not be loaded, and sharing is blocked if part of the summary failed.
-- The tracker separates “No record found” from “Overdue”.
-- Statuses use words as well as icons.
-- Condition translations keep the recorded English term. Unlisted terms stay in English.
+I try not to say more than the data shows.
+
+- “No records returned” does not mean the patient has none.
+- A failed request says it could not load, and a partly loaded summary cannot be shared.
+- “No record found” is kept separate from “Overdue”.
+- Icons always come with words.
+- Translated conditions keep the English term beside them. Unlisted terms stay in English.
 
 ## Requirement 5: Responsible development
 
-**Synthetic data:** the app uses only sample patients from the SMART sandbox.
+**Privacy and secrets:** all patients are synthetic. The repository holds no passwords or client secrets. The access token stays in the browser tab’s session storage and is cleared on sign-out.
 
-**Secrets:** there is no client secret or password in the repository. The access token is kept in the browser tab’s session storage and is cleared on sign-out.
+**What the app can’t do yet**
 
-**Limitations**
-
-- Not medical advice and not a validated quality measure.
-- Screening checks match only certain codes and names, and ignore family history and care recorded elsewhere.
-- Summary lists show at most the first 20 records per type, without status, so past items may look current.
-- Translations are AI-generated and not reviewed by a medical translator. Medication, vaccine and many condition names stay in English.
-- The summary follows the International Patient Summary structure but has not been validated.
-- Anyone with the health link can read the summary. It has no passcode or expiry and uses public demo servers.
+- It is not medical advice or a validated quality measure.
+- The tracker recognises only certain codes and names, and ignores family history and care recorded elsewhere.
+- Summary lists show up to 20 records per type without status, so past items may look current.
+- Translations are AI-generated and not medically reviewed. Many medical names stay in English.
+- The shared summary has not been formally validated.
+- Anyone with the health link can read it. There is no passcode or expiry, and it uses public demo servers.
 
 ## Requirement 6: “Kill the Clipboard”
 
-Patients can share a summary (conditions, allergies, medications, immunizations and results) as a SMART Health Link or QR code, instead of rewriting it on intake forms.
+Instead of rewriting their history on intake forms, a patient can share conditions, allergies, medications, immunizations and results as a SMART Health Link or QR code.
 
-The app builds the summary in the browser, encrypts it, and uploads the encrypted file to the `api.vaxx.link` demo server. The key is inside the link, after the `#`. The QR code opens `viewer.tcpdev.org`, which fetches and decrypts the summary.
+The summary is built and encrypted in the browser, then uploaded to the `api.vaxx.link` demo server. The key is in the link after the `#`. The QR code opens `viewer.tcpdev.org`, which fetches and decrypts it.
 
-**Planned improvements:** passcode, expiry, choosing what to share, and reviewed translations.
+**Next steps:** a passcode, an expiry date, choosing what to share and reviewed translations.
 
-## Acknowledgments
-
-Built from the HL7 starter app, with help from AI tools.
+*Built from the HL7 starter app with help from AI tools.*
